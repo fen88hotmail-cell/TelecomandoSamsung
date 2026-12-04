@@ -1,0 +1,22 @@
+workflows:
+  android-debug:
+    name: interfacciaSamsung - APK debug
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      android: latest
+      java: 17
+    cache:
+      cache_paths:
+        - ~/.gradle/caches
+    scripts:
+      - name: Configure Android SDK
+        script: echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+      - name: Generate Gradle Wrapper
+        script: |
+          gradle wrapper --gradle-version 8.9
+          chmod +x gradlew
+      - name: Build debug APK
+        script: ./gradlew --no-daemon assembleDebug
+    artifacts:
+      - app/build/outputs/apk/debug/*.apk
