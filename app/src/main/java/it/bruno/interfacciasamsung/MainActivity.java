@@ -190,7 +190,7 @@ public class MainActivity extends Activity {
 
     private GradientDrawable buttonDrawable() {
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFFFFFFFF,0xFFD9F4FF,0xFFB7E7FA});
+                new int[]{0xFFEFFFFF,0xFFD4F1FF});
         d.setCornerRadius(dp(18)); d.setStroke(dp(1),0xFF8DD2EF); return d;
     }
     private GradientDrawable panel() {
