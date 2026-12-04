@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
     }
     private GradientDrawable panel() {
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFFEFFFFFFF,0xFFD4F1FF}); d.setCornerRadius(dp(16));
+                new int[]{0xFFEFFFFF,0xFFD4F1FF}); d.setCornerRadius(dp(16));
         d.setStroke(dp(1),0xFFB5E4F6); return d;
     }
     private LinearLayout.LayoutParams buttonParams(int w,int h) { LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(w),dp(h)); p.setMargins(dp(4),dp(3),dp(4),dp(3)); return p; }
