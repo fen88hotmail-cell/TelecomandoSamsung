@@ -2,386 +2,210 @@
 package it.bruno.interfacciasamsung;
 
 import android.app.Activity;
-import android.content.Context;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.hardware.ConsumerIrManager;
 import android.os.Bundle;
-import android.view.Gravity;
+import android.content.Context;
+import android.hardware.ConsumerIrManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
+import android.view.Gravity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.view.ViewGroup;
+import android.widget.GridLayout;
+
+import java.util.ArrayList;
 
 public class MainActivity extends Activity {
 
     private ConsumerIrManager ir;
     private TextView status;
-    private boolean emitterAvailable = false;
 
     private static final int CARRIER = 38000;
 
-    private final int COLOR_BACKGROUND = Color.rgb(235, 244, 250);
-    private final int COLOR_PANEL = Color.WHITE;
-    private final int COLOR_BUTTON = Color.rgb(225, 239, 248);
-    private final int COLOR_TEXT = Color.rgb(30, 55, 75);
-    private final int COLOR_ACCENT = Color.rgb(35, 115, 170);
+    private final String[][] commands = {
+        {"POWER", "07F840BF"},
+        {"MUTE", "07F8F00F"},
+        {"SOURCE", "07F8807F"},
+        {"VOL +", "07F8E01F"},
+        {"VOL -", "07F8D02F"},
+        {"CH +", "07F848B7"},
+        {"CH -", "07F808F7"},
+        {"SU", "07F806F9"},
+        {"GIÙ", "07F88679"},
+        {"SINISTRA", "07F8A659"},
+        {"OK", "07F816E9"},
+        {"DESTRA", "07F846B9"},
+        {"BACK", "07F81AE5"},
+        {"MENU", "07F858A7"}
+    };
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        ir = (ConsumerIrManager) getSystemService(
-                Context.CONSUMER_IR_SERVICE
-        );
-
-        emitterAvailable = ir != null && ir.hasIrEmitter();
+        ir = (ConsumerIrManager)
+                getSystemService(Context.CONSUMER_IR_SERVICE);
 
         createInterface();
-        refreshStatus();
     }
 
     private void createInterface() {
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(COLOR_BACKGROUND);
-
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(24), dp(18), dp(24));
-
-        scroll.addView(root);
+        root.setPadding(24, 28, 24, 24);
+        root.setBackgroundColor(Color.rgb(20, 24, 34));
 
         TextView title = new TextView(this);
-        title.setText("SAMSUNG AI REMOTE");
+        title.setText("interfacciaSamsung");
         title.setTextSize(25);
         title.setTypeface(null, Typeface.BOLD);
-        title.setTextColor(COLOR_TEXT);
+        title.setTextColor(Color.WHITE);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Telecomando a infrarossi");
+        subtitle.setText("Telecomando IR Samsung");
         subtitle.setTextSize(14);
-        subtitle.setTextColor(Color.GRAY);
+        subtitle.setTextColor(Color.LTGRAY);
         subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(0, dp(5), 0, dp(20));
         root.addView(subtitle);
 
         status = new TextView(this);
-        status.setTextSize(13);
-        status.setTextColor(COLOR_TEXT);
+        status.setTextSize(14);
+        status.setTextColor(Color.rgb(100, 220, 160));
         status.setGravity(Gravity.CENTER);
-        status.setPadding(dp(12), dp(14), dp(12), dp(14));
-        status.setBackground(background(
-                COLOR_PANEL, 18, Color.TRANSPARENT
-        ));
+        status.setPadding(8, 24, 8, 24);
+        status.setText("Pronto");
+        root.addView(status);
 
-        LinearLayout.LayoutParams statusParams =
-                new LinearLayout.LayoutParams(-1, -2);
+        GridLayout grid = new GridLayout(this);
+        grid.setColumnCount(3);
+        grid.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
 
-        statusParams.bottomMargin = dp(20);
-        root.addView(status, statusParams);
+        for (String[] command : commands) {
 
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(12), dp(16), dp(12), dp(16));
-        panel.setBackground(background(
-                COLOR_PANEL, 24, Color.TRANSPARENT
-        ));
+            Button button = new Button(this);
+            button.setText(command[0]);
+            button.setTextSize(15);
+            button.setAllCaps(false);
 
-        root.addView(panel);
+            GridLayout.LayoutParams params =
+                    new GridLayout.LayoutParams();
 
-        addButton(panel, "POWER", "E0E040BF", COLOR_ACCENT);
+            params.width = 0;
+            params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            params.columnSpec =
+                    GridLayout.spec(GridLayout.UNDEFINED, 1f);
 
-        addRow(panel,
-                new String[]{"SOURCE", "MUTE"},
-                new String[]{"E0E0807F", "E0E0F00F"}
-        );
+            params.setMargins(5, 5, 5, 5);
 
-        addRow(panel,
-                new String[]{"VOL +", "CH +"},
-                new String[]{"E0E0E01F", "E0E048B7"}
-        );
+            grid.addView(button, params);
 
-        addRow(panel,
-                new String[]{"VOL −", "CH −"},
-                new String[]{"E0E0D02F", "E0E008F7"}
-        );
+            button.setOnClickListener(v ->
+                    sendSamsung(command[0], command[1]));
+        }
 
-        addButton(panel, "MENU", "E0E058A7", COLOR_BUTTON);
+        root.addView(grid);
 
-        addRow(panel,
-                new String[]{"SU", "▲"},
-                new String[]{"E0E006F9", "E0E006F9"}
-        );
+        setContentView(root);
 
-        addRow(panel,
-                new String[]{"◀", "OK", "▶"},
-                new String[]{"E0E0A659", "E0E016E9", "E0E046B9"}
-        );
-
-        addButton(panel, "GIÙ", "E0E08679", COLOR_BUTTON);
-
-        addButton(panel, "BACK", "E0E01AE5", COLOR_BUTTON);
-
-        TextView footer = new TextView(this);
-        footer.setText(
-                "Samsung TV · Infrarossi 38 kHz\n" +
-                "Protocollo Samsung 32 bit"
-        );
-        footer.setGravity(Gravity.CENTER);
-        footer.setTextColor(Color.GRAY);
-        footer.setTextSize(12);
-        footer.setPadding(0, dp(22), 0, dp(8));
-        root.addView(footer);
-
-        setContentView(scroll);
-    }
-
-    private void addRow(
-            LinearLayout parent,
-            String[] labels,
-            String[] codes
-    ) {
-
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER);
-
-        LinearLayout.LayoutParams rowParams =
-                new LinearLayout.LayoutParams(-1, -2);
-
-        rowParams.topMargin = dp(5);
-        rowParams.bottomMargin = dp(5);
-
-        parent.addView(row, rowParams);
-
-        for (int i = 0; i < labels.length; i++) {
-
-            final String code = codes[i];
-
-            Button button = createButton(
-                    labels[i], COLOR_BUTTON
-            );
-
-            button.setOnClickListener(v -> sendSamsung(code));
-
-            LinearLayout.LayoutParams params =
-                    new LinearLayout.LayoutParams(0, dp(58), 1);
-
-            params.setMargins(dp(4), dp(3), dp(4), dp(3));
-
-            row.addView(button, params);
+        if (ir == null || !ir.hasIrEmitter()) {
+            status.setText("ATTENZIONE: emettitore IR non trovato");
+        } else {
+            status.setText("Emettitore IR disponibile · 38 kHz");
         }
     }
 
-    private void addButton(
-            LinearLayout parent,
-            String label,
-            String code,
-            int color
-    ) {
+    private void sendSamsung(String name, String hex) {
 
-        Button button = createButton(label, color);
-
-        button.setOnClickListener(v -> sendSamsung(code));
-
-        LinearLayout.LayoutParams params =
-                new LinearLayout.LayoutParams(-1, dp(58));
-
-        params.setMargins(dp(4), dp(5), dp(4), dp(5));
-
-        parent.addView(button, params);
-    }
-
-    private Button createButton(String label, int color) {
-
-        Button button = new Button(this);
-
-        button.setText(label);
-        button.setTextColor(COLOR_TEXT);
-        button.setTextSize(15);
-        button.setTypeface(null, Typeface.BOLD);
-        button.setAllCaps(false);
-        button.setBackground(background(
-                color, 18, Color.rgb(215, 228, 238)
-        ));
-
-        return button;
-    }
-
-    private GradientDrawable background(
-            int color,
-            int radius,
-            int strokeColor
-    ) {
-
-        GradientDrawable drawable = new GradientDrawable();
-
-        drawable.setColor(color);
-        drawable.setCornerRadius(dp(radius));
-        drawable.setStroke(dp(1), strokeColor);
-
-        return drawable;
-    }
-
-    private void sendSamsung(String hex) {
-
-        if (!emitterAvailable) {
-            Toast.makeText(
-                    this,
-                    "Trasmettitore IR non disponibile",
-                    Toast.LENGTH_SHORT
-            ).show();
+        if (ir == null || !ir.hasIrEmitter()) {
+            status.setText("Emettitore IR non disponibile");
             return;
         }
 
         try {
 
-            if (!supportsCarrier(CARRIER)) {
-                status.setText(
-                        "Frequenza IR 38 kHz non supportata"
-                );
-                return;
-            }
+            long data = Long.parseLong(hex, 16);
 
-            long command = Long.parseLong(hex, 16);
-
-            int[] frame = samsung32(command);
+            int[] frame = samsung32(data);
             int[] pattern = repeatFrames(frame, 3);
 
             ir.transmit(CARRIER, pattern);
 
             status.setText(
-                    "IR inviato: " + hex +
+                    "IR inviato: " + name +
+                    "\nCodice: " + hex +
                     "\n38 kHz · 3 trasmissioni"
             );
-
-        } catch (SecurityException e) {
-
-            status.setText("Permesso IR mancante");
 
         } catch (Exception e) {
 
             status.setText("Errore IR: " + e.getMessage());
+
         }
     }
 
-    /*
-     * Samsung32:
-     * byte dal più significativo al meno significativo;
-     * bit LSB-first all'interno di ogni byte.
-     */
-
     private int[] samsung32(long data) {
 
-        int[] pattern = new int[67];
-        int index = 0;
+        ArrayList<Integer> values = new ArrayList<>();
 
-        pattern[index++] = 4500;
-        pattern[index++] = 4500;
+        // Header Samsung
+        values.add(4500);
+        values.add(4500);
 
+        // Quattro byte, dal primo trasmesso all'ultimo.
+        // Bit meno significativo prima in ogni byte.
         for (int byteIndex = 3; byteIndex >= 0; byteIndex--) {
+
+            int currentByte =
+                    (int) ((data >> (byteIndex * 8)) & 0xFF);
 
             for (int bit = 0; bit < 8; bit++) {
 
-                int position = byteIndex * 8 + bit;
+                values.add(560);
 
-                pattern[index++] = 560;
-
-                if (((data >> position) & 1L) == 1L) {
-                    pattern[index++] = 1690;
+                if (((currentByte >> bit) & 1) == 1) {
+                    values.add(1690);
                 } else {
-                    pattern[index++] = 560;
+                    values.add(560);
                 }
             }
         }
 
-        pattern[index] = 560;
+        values.add(560);
 
-        return pattern;
-    }
+        int[] result = new int[values.size()];
 
-    /*
-     * Tre frame completi con pausa di 40 ms.
-     */
-
-    private int[] repeatFrames(int[] frame, int repetitions) {
-
-        int gap = 40000;
-
-        int[] result = new int[
-                frame.length * repetitions + repetitions - 1
-        ];
-
-        int position = 0;
-
-        for (int r = 0; r < repetitions; r++) {
-
-            for (int duration : frame) {
-                result[position++] = duration;
-            }
-
-            if (r < repetitions - 1) {
-                result[position++] = gap;
-            }
+        for (int i = 0; i < values.size(); i++) {
+            result[i] = values.get(i);
         }
 
         return result;
     }
 
-    private boolean supportsCarrier(int frequency) {
+    private int[] repeatFrames(int[] frame, int repetitions) {
 
-        if (ir == null) {
-            return false;
-        }
+        ArrayList<Integer> values = new ArrayList<>();
 
-        try {
+        for (int r = 0; r < repetitions; r++) {
 
-            ConsumerIrManager.CarrierFrequencyRange[] ranges =
-                    ir.getCarrierFrequencies();
-
-            if (ranges == null || ranges.length == 0) {
-                return true;
+            for (int duration : frame) {
+                values.add(duration);
             }
 
-            for (ConsumerIrManager.CarrierFrequencyRange range : ranges) {
-
-                if (frequency >= range.getMinFrequency()
-                        && frequency <= range.getMaxFrequency()) {
-                    return true;
-                }
+            if (r < repetitions - 1) {
+                values.add(40000);
             }
-
-        } catch (Exception ignored) {
-            return true;
         }
 
-        return false;
-    }
+        int[] result = new int[values.size()];
 
-    private void refreshStatus() {
-
-        if (emitterAvailable) {
-            status.setText(
-                    "TRASMETTITORE IR RILEVATO\n" +
-                    "Pronto per Samsung TV"
-            );
-        } else {
-            status.setText(
-                    "TRASMETTITORE IR NON RILEVATO"
-            );
+        for (int i = 0; i < values.size(); i++) {
+            result[i] = values.get(i);
         }
-    }
 
-    private int dp(int value) {
-
-        return (int) (
-                value * getResources()
-                        .getDisplayMetrics().density + 0.5f
-        );
+        return result;
     }
 }
