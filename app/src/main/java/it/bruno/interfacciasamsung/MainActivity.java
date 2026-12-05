@@ -2,14 +2,12 @@
 package it.bruno.interfacciasamsung;
 
 import android.app.Activity;
-import android.hardware.ConsumerIrManager;
-import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.view.MotionEvent;
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.hardware.ConsumerIrManager;
+import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -17,492 +15,386 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import java.util.ArrayList;
-import java.util.List;
 
 public class MainActivity extends Activity {
 
-    private static final int CARRIER_HZ = 38000;
-
     private ConsumerIrManager ir;
     private TextView status;
-    private boolean emitterAvailable;
+    private boolean emitterAvailable = false;
 
-    private final Handler repeatHandler =
-            new Handler(Looper.getMainLooper());
+    private static final int CARRIER = 38000;
 
-    private final String[][] commands = {
-        {"POWER", "E0E040BF"},
-        {"MUTE", "E0E0F00F"},
-        {"SOURCE / INPUT", "E0E0807F"},
-        {"VOL +", "E0E0E01F"},
-        {"VOL −", "E0E0D02F"},
-        {"CH +", "E0E048B7"},
-        {"CH −", "E0E008F7"},
-        {"SU", "E0E006F9"},
-        {"GIÙ", "E0E08679"},
-        {"SINISTRA", "E0E0A659"},
-        {"DESTRA", "E0E046B9"},
-        {"OK", "E0E016E9"},
-        {"BACK", "E0E01AE5"},
-        {"MENU", "E0E058A7"}
-    };
+    private final int COLOR_BACKGROUND = Color.rgb(235, 244, 250);
+    private final int COLOR_PANEL = Color.WHITE;
+    private final int COLOR_BUTTON = Color.rgb(225, 239, 248);
+    private final int COLOR_TEXT = Color.rgb(30, 55, 75);
+    private final int COLOR_ACCENT = Color.rgb(35, 115, 170);
 
     @Override
-    public void onCreate(Bundle state) {
-        super.onCreate(state);
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
 
-        getWindow().setStatusBarColor(
-                Color.rgb(221, 246, 255));
-        getWindow().setNavigationBarColor(
-                Color.rgb(221, 246, 255));
+        ir = (ConsumerIrManager) getSystemService(
+                Context.CONSUMER_IR_SERVICE
+        );
 
-        ir = (ConsumerIrManager)
-                getSystemService(CONSUMER_IR_SERVICE);
+        emitterAvailable = ir != null && ir.hasIrEmitter();
 
-        emitterAvailable =
-                ir != null && ir.hasIrEmitter();
-
-        buildUi();
+        createInterface();
         refreshStatus();
     }
 
-    private void buildUi() {
+    private void createInterface() {
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(COLOR_BACKGROUND);
 
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(18), dp(18), dp(18), dp(24));
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(24), dp(18), dp(24));
 
-        page.setBackground(new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{
-                    0xFFE9FAFF,
-                    0xFFD4F0FF,
-                    0xFFF9FDFF
-                }));
-
-        scroll.addView(page);
+        scroll.addView(root);
 
         TextView title = new TextView(this);
-        title.setText("interfacciaSamsung");
-        title.setTextColor(0xFF075985);
+        title.setText("SAMSUNG AI REMOTE");
         title.setTextSize(25);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setTextColor(COLOR_TEXT);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, dp(8), 0, dp(2));
-        page.addView(title);
+        root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText(
-                "TELECOMANDO A INFRAROSSI  •  SAMSUNG");
-        subtitle.setTextColor(0xFF3986A8);
-        subtitle.setTextSize(11);
+        subtitle.setText("Telecomando a infrarossi");
+        subtitle.setTextSize(14);
+        subtitle.setTextColor(Color.GRAY);
         subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(0, 0, 0, dp(12));
-        page.addView(subtitle);
+        subtitle.setPadding(0, dp(5), 0, dp(20));
+        root.addView(subtitle);
 
         status = new TextView(this);
-        status.setTextColor(0xFF14536D);
-        status.setTextSize(12);
+        status.setTextSize(13);
+        status.setTextColor(COLOR_TEXT);
         status.setGravity(Gravity.CENTER);
-        status.setPadding(
-                dp(12), dp(10), dp(12), dp(10));
-        status.setBackground(panel());
+        status.setPadding(dp(12), dp(14), dp(12), dp(14));
+        status.setBackground(background(
+                COLOR_PANEL, 18, Color.TRANSPARENT
+        ));
 
-        page.addView(status, matchWrap());
+        LinearLayout.LayoutParams statusParams =
+                new LinearLayout.LayoutParams(
+                        -1, -2
+                );
 
-        addSection(page, "COMANDI PRINCIPALI");
+        statusParams.bottomMargin = dp(20);
+        root.addView(status, statusParams);
 
-        addGrid(page, new String[][]{
-            {"POWER", "E0E040BF"},
-            {"MUTE", "E0E0F00F"},
-            {"SOURCE / INPUT", "E0E0807F"}
-        }, 3);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(12), dp(16), dp(12), dp(16));
+        panel.setBackground(background(
+                COLOR_PANEL, 24, Color.TRANSPARENT
+        ));
 
-        addSection(page, "VOLUME  •  CANALI");
+        root.addView(panel);
 
-        addGrid(page, new String[][]{
-            {"VOL +", "E0E0E01F"},
-            {"VOL −", "E0E0D02F"},
-            {"CH +", "E0E048B7"},
-            {"CH −", "E0E008F7"}
-        }, 2);
+        addButton(panel, "POWER", "E0E040BF", COLOR_ACCENT);
 
-        addSection(page, "NAVIGAZIONE");
-        addNav(page);
-
-        addSection(page, "MENU");
-
-        addGrid(page, new String[][]{
-            {"BACK", "E0E01AE5"},
-            {"MENU", "E0E058A7"}
-        }, 2);
-
-        TextView foot = new TextView(this);
-        foot.setText(
-                "Punta la parte superiore del telefono verso il televisore.\n" +
-                "I codici sono preliminari: verifica ogni tasto sulla tua TV."
+        addRow(panel,
+                new String[]{"SOURCE", "MUTE"},
+                new String[]{"E0E0807F", "E0E0F00F"}
         );
-        foot.setTextColor(0xFF47788C);
-        foot.setTextSize(11);
-        foot.setGravity(Gravity.CENTER);
-        foot.setPadding(dp(8), dp(18), dp(8), 0);
-        page.addView(foot);
+
+        addRow(panel,
+                new String[]{"VOL +", "CH +"},
+                new String[]{"E0E0E01F", "E0E048B7"}
+        );
+
+        addRow(panel,
+                new String[]{"VOL −", "CH −"},
+                new String[]{"E0E0D02F", "E0E008F7"}
+        );
+
+        addButton(panel, "MENU", "E0E058A7", COLOR_BUTTON);
+
+        addRow(panel,
+                new String[]{"SU", "▲"},
+                new String[]{"E0E006F9", "E0E006F9"}
+        );
+
+        addRow(panel,
+                new String[]{"◀", "OK", "▶"},
+                new String[]{"E0E0A659", "E0E016E9", "E0E046B9"}
+        );
+
+        addButton(panel, "GIÙ", "E0E08679", COLOR_BUTTON);
+
+        addButton(panel, "BACK", "E0E01AE5", COLOR_BUTTON);
+
+        TextView footer = new TextView(this);
+        footer.setText(
+                "Samsung TV · Infrarossi 38 kHz\n" +
+                "Protocollo Samsung 32 bit"
+        );
+        footer.setGravity(Gravity.CENTER);
+        footer.setTextColor(Color.GRAY);
+        footer.setTextSize(12);
+        footer.setPadding(0, dp(22), 0, dp(8));
+        root.addView(footer);
 
         setContentView(scroll);
     }
 
-    private void addNav(LinearLayout page) {
+    private void addRow(
+            LinearLayout parent,
+            String[] labels,
+            String[] codes
+    ) {
 
-        LinearLayout nav = new LinearLayout(this);
-        nav.setOrientation(LinearLayout.VERTICAL);
-        nav.setGravity(Gravity.CENTER);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
 
-        nav.addView(
-                makeButton("▲", "E0E006F9"),
-                buttonParams(94, 52));
+        LinearLayout.LayoutParams rowParams =
+                new LinearLayout.LayoutParams(-1, -2);
 
-        LinearLayout mid = new LinearLayout(this);
-        mid.setGravity(Gravity.CENTER);
+        rowParams.topMargin = dp(5);
+        rowParams.bottomMargin = dp(5);
 
-        mid.addView(
-                makeButton("◀", "E0E0A659"),
-                buttonParams(82, 54));
+        parent.addView(row, rowParams);
 
-        mid.addView(
-                makeButton("OK", "E0E016E9"),
-                buttonParams(94, 58));
+        for (int i = 0; i < labels.length; i++) {
 
-        mid.addView(
-                makeButton("▶", "E0E046B9"),
-                buttonParams(82, 54));
+            final String code = codes[i];
 
-        nav.addView(mid);
+            Button button = createButton(
+                    labels[i], COLOR_BUTTON
+            );
 
-        nav.addView(
-                makeButton("▼", "E0E08679"),
-                buttonParams(94, 52));
+            button.setOnClickListener(v -> sendSamsung(code));
 
-        page.addView(nav);
-    }
-
-    private void addGrid(
-            LinearLayout page,
-            String[][] items,
-            int columns) {
-
-        LinearLayout row = null;
-
-        for (int i = 0; i < items.length; i++) {
-
-            if (i % columns == 0) {
-                row = new LinearLayout(this);
-                row.setGravity(Gravity.CENTER);
-                page.addView(row);
-            }
-
-            Button b = makeButton(
-                    items[i][0],
-                    items[i][1]);
-
-            LinearLayout.LayoutParams p =
+            LinearLayout.LayoutParams params =
                     new LinearLayout.LayoutParams(
-                            0, dp(54), 1f);
+                            0, dp(58), 1
+                    );
 
-            p.setMargins(
-                    dp(4), dp(4), dp(4), dp(4));
+            params.setMargins(dp(4), dp(3), dp(4), dp(3));
 
-            row.addView(b, p);
+            row.addView(button, params);
         }
     }
 
-    private void addSection(
-            LinearLayout page,
-            String text) {
-
-        TextView label = new TextView(this);
-        label.setText(text);
-        label.setTextColor(0xFF237A9B);
-        label.setTextSize(12);
-        label.setTypeface(
-                Typeface.DEFAULT,
-                Typeface.BOLD);
-
-        label.setPadding(
-                dp(4), dp(18), dp(4), dp(5));
-
-        page.addView(label);
-    }
-
-    private Button makeButton(
+    private void addButton(
+            LinearLayout parent,
             String label,
-            String code) {
+            String code,
+            int color
+    ) {
 
-        Button b = new Button(this);
+        Button button = createButton(label, color);
 
-        b.setText(label);
-        b.setTextSize(
-                label.length() > 8 ? 11 : 14);
+        button.setOnClickListener(v -> sendSamsung(code));
 
-        b.setAllCaps(false);
-        b.setTextColor(0xFF075477);
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(
+                        -1, dp(58)
+                );
 
-        b.setTypeface(
-                Typeface.DEFAULT,
-                Typeface.BOLD);
+        params.setMargins(dp(4), dp(5), dp(4), dp(5));
 
-        b.setBackground(buttonDrawable());
-        b.setPadding(dp(3), 0, dp(3), 0);
-        b.setElevation(dp(4));
-
-        final Runnable[] repeatTask =
-                new Runnable[1];
-
-        b.setOnTouchListener((v, event) -> {
-
-            if (event.getAction()
-                    == MotionEvent.ACTION_DOWN) {
-
-                send(code, label);
-
-                repeatTask[0] = new Runnable() {
-                    @Override
-                    public void run() {
-                        send(code, label);
-                        repeatHandler.postDelayed(
-                                this, 130);
-                    }
-                };
-
-                repeatHandler.postDelayed(
-                        repeatTask[0], 500);
-
-                return true;
-
-            } else if (
-                    event.getAction()
-                            == MotionEvent.ACTION_UP
-                    || event.getAction()
-                            == MotionEvent.ACTION_CANCEL) {
-
-                if (repeatTask[0] != null) {
-                    repeatHandler.removeCallbacks(
-                            repeatTask[0]);
-                }
-
-                return true;
-            }
-
-            return true;
-        });
-
-        return b;
+        parent.addView(button, params);
     }
 
-    private void send(
-            String hex,
-            String label) {
+    private Button createButton(String label, int color) {
+
+        Button button = new Button(this);
+
+        button.setText(label);
+        button.setTextColor(COLOR_TEXT);
+        button.setTextSize(15);
+        button.setTypeface(null, Typeface.BOLD);
+        button.setAllCaps(false);
+        button.setBackground(background(
+                color, 18, Color.rgb(215, 228, 238)
+        ));
+
+        return button;
+    }
+
+    private GradientDrawable background(
+            int color,
+            int radius,
+            int strokeColor
+    ) {
+
+        GradientDrawable drawable = new GradientDrawable();
+
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radius));
+        drawable.setStroke(dp(1), strokeColor);
+
+        return drawable;
+    }
+
+    private void sendSamsung(String hex) {
 
         if (!emitterAvailable) {
-            toast("Trasmettitore IR non rilevato dal sistema Android.");
+            Toast.makeText(
+                    this,
+                    "Trasmettitore IR non disponibile",
+                    Toast.LENGTH_SHORT
+            ).show();
             return;
         }
 
         try {
 
-            if (!supportsCarrier(CARRIER_HZ)) {
-                toast("Il trasmettitore non dichiara il supporto a 38 kHz.");
+            if (!supportsCarrier(CARRIER)) {
+                status.setText(
+                        "Frequenza IR 38 kHz non supportata"
+                );
                 return;
             }
 
-            int[] pattern = samsung32(hex);
+            long command = Long.parseLong(hex, 16);
 
-            ir.transmit(CARRIER_HZ, pattern);
+            int[] frame = samsung32(command);
+
+            int[] pattern = repeatFrames(frame, 3);
+
+            ir.transmit(CARRIER, pattern);
 
             status.setText(
-                    "IR inviato: " + label +
-                    "  •  38 kHz  •  " + hex);
+                    "IR inviato: " + hex +
+                    "\n38 kHz · 3 trasmissioni"
+            );
 
         } catch (SecurityException e) {
 
-            toast("Permesso TRANSMIT_IR negato dal sistema.");
+            status.setText("Permesso IR mancante");
 
-        } catch (RuntimeException e) {
-
-            toast("Errore IR: " + e.getMessage());
-        }
-    }
-
-    private boolean supportsCarrier(int hz) {
-
-        ConsumerIrManager.CarrierFrequencyRange[] ranges =
-                ir.getCarrierFrequencies();
-
-        if (ranges == null || ranges.length == 0) {
-            return true;
-        }
-
-        for (ConsumerIrManager.CarrierFrequencyRange r
-                : ranges) {
-
-            if (hz >= r.getMinFrequency()
-                    && hz <= r.getMaxFrequency()) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    // Samsung 32-bit:
-    // byte in ordine MSB, bit LSB-first in ogni byte.
-    // Frequenza portante: 38 kHz.
-
-    private int[] samsung32(String hex) {
-
-        long value = Long.parseLong(hex, 16);
-
-        List<Integer> p = new ArrayList<>();
-
-        p.add(4500);
-        p.add(4500);
-
-        for (int byteIndex = 0;
-                byteIndex < 4;
-                byteIndex++) {
-
-            int b = (int) (
-                    (value >>> (24 - byteIndex * 8))
-                    & 0xFF);
-
-            for (int bit = 0; bit < 8; bit++) {
-
-                p.add(560);
-
-                p.add(
-                        ((b >>> bit) & 1) == 1
-                                ? 1690
-                                : 560);
-            }
-        }
-
-        p.add(560);
-
-        int[] out = new int[p.size()];
-
-        for (int i = 0; i < p.size(); i++) {
-            out[i] = p.get(i);
-        }
-
-        return out;
-    }
-
-    private void refreshStatus() {
-
-        if (!emitterAvailable) {
+        } catch (Exception e) {
 
             status.setText(
-                    "IR NON RILEVATO  •  controlla il dispositivo / firmware");
+                    "Errore IR: " + e.getMessage()
+            );
+        }
+    }
 
-        } else {
+    /*
+     * Protocollo Samsung a 32 bit.
+     * Trasmissione dei bit dal meno significativo
+     * al più significativo.
+     */
 
-            StringBuilder s =
-                    new StringBuilder(
-                            "TRASMETTITORE IR RILEVATO  •  ");
+    private int[] samsung32(long data) {
+
+        int[] pattern = new int[67];
+
+        int index = 0;
+
+        // Header
+        pattern[index++] = 4500;
+        pattern[index++] = 4500;
+
+        // 32 bit
+        for (int bit = 0; bit < 32; bit++) {
+
+            pattern[index++] = 560;
+
+            if (((data >> bit) & 1L) == 1L) {
+                pattern[index++] = 1690;
+            } else {
+                pattern[index++] = 560;
+            }
+        }
+
+        // Mark finale
+        pattern[index] = 560;
+
+        return pattern;
+    }
+
+    /*
+     * Ripete tre frame completi.
+     * Inserisce una pausa di 40 ms tra i frame.
+     */
+
+    private int[] repeatFrames(int[] frame, int repetitions) {
+
+        int gap = 40000;
+
+        int[] result = new int[
+                frame.length * repetitions + repetitions - 1
+        ];
+
+        int position = 0;
+
+        for (int r = 0; r < repetitions; r++) {
+
+            for (int duration : frame) {
+                result[position++] = duration;
+            }
+
+            if (r < repetitions - 1) {
+                result[position++] = gap;
+            }
+        }
+
+        return result;
+    }
+
+    private boolean supportsCarrier(int frequency) {
+
+        if (ir == null) {
+            return false;
+        }
+
+        try {
 
             ConsumerIrManager.CarrierFrequencyRange[] ranges =
                     ir.getCarrierFrequencies();
 
             if (ranges == null || ranges.length == 0) {
+                return true;
+            }
 
-                s.append("frequenze non dichiarate");
+            for (ConsumerIrManager.CarrierFrequencyRange range : ranges) {
 
-            } else {
-
-                s.append("frequenze: ");
-
-                for (int i = 0; i < ranges.length; i++) {
-
-                    if (i > 0) {
-                        s.append(", ");
-                    }
-
-                    s.append(
-                            ranges[i].getMinFrequency())
-                            .append("–")
-                            .append(
-                                    ranges[i].getMaxFrequency())
-                            .append(" Hz");
+                if (frequency >= range.getMinFrequency()
+                        && frequency <= range.getMaxFrequency()) {
+                    return true;
                 }
             }
 
-            status.setText(s.toString());
+        } catch (Exception ignored) {
+            return true;
+        }
+
+        return false;
+    }
+
+    private void refreshStatus() {
+
+        if (emitterAvailable) {
+
+            status.setText(
+                    "TRASMETTITORE IR RILEVATO\n" +
+                    "Pronto per Samsung TV"
+            );
+
+        } else {
+
+            status.setText(
+                    "TRASMETTITORE IR NON RILEVATO"
+            );
         }
     }
 
-    private GradientDrawable buttonDrawable() {
+    private int dp(int value) {
 
-        GradientDrawable d =
-                new GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR,
-                        new int[]{
-                            0xFFEFFFFF,
-                            0xFFD4F1FF
-                        });
-
-        d.setCornerRadius(dp(18));
-        d.setStroke(dp(1), 0xFF8DD2EF);
-
-        return d;
-    }
-
-    private GradientDrawable panel() {
-
-        GradientDrawable d =
-                new GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR,
-                        new int[]{
-                            0xFFEFFFFF,
-                            0xFFD4F1FF
-                        });
-
-        d.setCornerRadius(dp(16));
-        d.setStroke(dp(1), 0xFFB5E4F6);
-
-        return d;
-    }
-
-    private LinearLayout.LayoutParams buttonParams(
-            int w, int h) {
-
-        LinearLayout.LayoutParams p =
-                new LinearLayout.LayoutParams(
-                        dp(w), dp(h));
-
-        p.setMargins(
-                dp(4), dp(3), dp(4), dp(3));
-
-        return p;
-    }
-
-    private LinearLayout.LayoutParams matchWrap() {
-        return new LinearLayout.LayoutParams(-1, -2);
-    }
-
-    private int dp(float v) {
         return (int) (
-                v * getResources()
-                        .getDisplayMetrics().density
-                        + 0.5f);
+                value * getResources()
+                        .getDisplayMetrics().density + 0.5f
+        );
     }
-
-    private void toast(String s) {
-        Toast.makeText(
-                this,
-                s,
-                Toast.LENGTH_LONG).show();
-    }
-                                    }
+                              }
