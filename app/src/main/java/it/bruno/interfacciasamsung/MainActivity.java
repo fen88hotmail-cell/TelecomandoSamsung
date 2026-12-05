@@ -9,7 +9,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.hardware.ConsumerIrManager;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -81,9 +80,7 @@ public class MainActivity extends Activity {
         ));
 
         LinearLayout.LayoutParams statusParams =
-                new LinearLayout.LayoutParams(
-                        -1, -2
-                );
+                new LinearLayout.LayoutParams(-1, -2);
 
         statusParams.bottomMargin = dp(20);
         root.addView(status, statusParams);
@@ -173,9 +170,7 @@ public class MainActivity extends Activity {
             button.setOnClickListener(v -> sendSamsung(code));
 
             LinearLayout.LayoutParams params =
-                    new LinearLayout.LayoutParams(
-                            0, dp(58), 1
-                    );
+                    new LinearLayout.LayoutParams(0, dp(58), 1);
 
             params.setMargins(dp(4), dp(3), dp(4), dp(3));
 
@@ -195,9 +190,7 @@ public class MainActivity extends Activity {
         button.setOnClickListener(v -> sendSamsung(code));
 
         LinearLayout.LayoutParams params =
-                new LinearLayout.LayoutParams(
-                        -1, dp(58)
-                );
+                new LinearLayout.LayoutParams(-1, dp(58));
 
         params.setMargins(dp(4), dp(5), dp(4), dp(5));
 
@@ -258,7 +251,6 @@ public class MainActivity extends Activity {
             long command = Long.parseLong(hex, 16);
 
             int[] frame = samsung32(command);
-
             int[] pattern = repeatFrames(frame, 3);
 
             ir.transmit(CARRIER, pattern);
@@ -274,49 +266,47 @@ public class MainActivity extends Activity {
 
         } catch (Exception e) {
 
-            status.setText(
-                    "Errore IR: " + e.getMessage()
-            );
+            status.setText("Errore IR: " + e.getMessage());
         }
     }
 
     /*
-     * Protocollo Samsung a 32 bit.
-     * Trasmissione dei bit dal meno significativo
-     * al più significativo.
+     * Samsung32:
+     * byte dal più significativo al meno significativo;
+     * bit LSB-first all'interno di ogni byte.
      */
 
     private int[] samsung32(long data) {
 
         int[] pattern = new int[67];
-
         int index = 0;
 
-        // Header
         pattern[index++] = 4500;
         pattern[index++] = 4500;
 
-        // 32 bit
-        for (int bit = 0; bit < 32; bit++) {
+        for (int byteIndex = 3; byteIndex >= 0; byteIndex--) {
 
-            pattern[index++] = 560;
+            for (int bit = 0; bit < 8; bit++) {
 
-            if (((data >> bit) & 1L) == 1L) {
-                pattern[index++] = 1690;
-            } else {
+                int position = byteIndex * 8 + bit;
+
                 pattern[index++] = 560;
+
+                if (((data >> position) & 1L) == 1L) {
+                    pattern[index++] = 1690;
+                } else {
+                    pattern[index++] = 560;
+                }
             }
         }
 
-        // Mark finale
         pattern[index] = 560;
 
         return pattern;
     }
 
     /*
-     * Ripete tre frame completi.
-     * Inserisce una pausa di 40 ms tra i frame.
+     * Tre frame completi con pausa di 40 ms.
      */
 
     private int[] repeatFrames(int[] frame, int repetitions) {
@@ -376,14 +366,11 @@ public class MainActivity extends Activity {
     private void refreshStatus() {
 
         if (emitterAvailable) {
-
             status.setText(
                     "TRASMETTITORE IR RILEVATO\n" +
                     "Pronto per Samsung TV"
             );
-
         } else {
-
             status.setText(
                     "TRASMETTITORE IR NON RILEVATO"
             );
@@ -397,4 +384,4 @@ public class MainActivity extends Activity {
                         .getDisplayMetrics().density + 0.5f
         );
     }
-                              }
+}
