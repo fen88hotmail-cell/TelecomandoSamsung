@@ -5,15 +5,11 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.content.Context;
 import android.hardware.ConsumerIrManager;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.widget.*;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.widget.GridLayout;
-
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
@@ -23,22 +19,21 @@ public class MainActivity extends Activity {
 
     private static final int CARRIER = 38000;
 
-    // Comandi verificati per Samsung AA59-00741A
     private final String[][] commands = {
-        {"POWER", "40BF"},
-        {"MUTE", "F00F"},
-        {"SOURCE", "807F"},
-        {"VOL +", "E01F"},
-        {"VOL -", "D02F"},
-        {"CH +", "48B7"},
-        {"CH -", "08F7"},
-        {"SU", "06F9"},
-        {"GIÙ", "8679"},
-        {"SINISTRA", "A659"},
-        {"OK", "16E9"},
-        {"DESTRA", "46B9"},
-        {"BACK", "1AE5"},
-        {"MENU", "58A7"}
+        {"POWER", "E0E040BF"},
+        {"MUTE", "E0E0F00F"},
+        {"SOURCE", "E0E0807F"},
+        {"VOL +", "E0E0E01F"},
+        {"VOL -", "E0E0D02F"},
+        {"CH +", "E0E048B7"},
+        {"CH -", "E0E008F7"},
+        {"SU", "E0E006F9"},
+        {"GIÙ", "E0E08679"},
+        {"SINISTRA", "E0E0A659"},
+        {"OK", "E0E016E9"},
+        {"DESTRA", "E0E046B9"},
+        {"BACK", "E0E01AE5"},
+        {"MENU", "E0E058A7"}
     };
 
     @Override
@@ -68,7 +63,6 @@ public class MainActivity extends Activity {
 
         TextView subtitle = new TextView(this);
         subtitle.setText("Telecomando IR Samsung");
-        subtitle.setTextSize(14);
         subtitle.setTextColor(Color.LTGRAY);
         subtitle.setGravity(Gravity.CENTER);
         root.addView(subtitle);
@@ -88,7 +82,6 @@ public class MainActivity extends Activity {
 
             Button button = new Button(this);
             button.setText(command[0]);
-            button.setTextSize(15);
             button.setAllCaps(false);
 
             GridLayout.LayoutParams params =
@@ -98,7 +91,6 @@ public class MainActivity extends Activity {
             params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
             params.columnSpec =
                 GridLayout.spec(GridLayout.UNDEFINED, 1f);
-
             params.setMargins(5, 5, 5, 5);
 
             grid.addView(button, params);
@@ -117,7 +109,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void sendSamsung(String name, String commandHex) {
+    private void sendSamsung(String name, String hex) {
 
         if (ir == null || !ir.hasIrEmitter()) {
             status.setText("Emettitore IR non disponibile");
@@ -125,17 +117,16 @@ public class MainActivity extends Activity {
         }
 
         try {
+            long data = Long.parseLong(hex, 16);
 
-            int command = Integer.parseInt(commandHex, 16);
-
-            int[] frame = samsungFrame(command);
+            int[] frame = samsung32(data);
             int[] pattern = repeatFrames(frame, 2);
 
             ir.transmit(CARRIER, pattern);
 
             status.setText(
                 "Comando: " + name +
-                "\nCodice: E0E0" + commandHex +
+                "\nCodice: " + hex +
                 "\nSamsung32 · 38 kHz"
             );
 
@@ -144,39 +135,26 @@ public class MainActivity extends Activity {
         }
     }
 
-    private int[] samsungFrame(int command) {
+    private int[] samsung32(long data) {
 
         ArrayList<Integer> values = new ArrayList<>();
 
-        // Header originale Samsung
-        values.add(4565);
-        values.add(4509);
+        values.add(4500);
+        values.add(4500);
 
-        // Prefisso E0E0 e comando a 16 bit
-        int[] bytes = {
-            0xE0,
-            0xE0,
-            (command >> 8) & 0xFF,
-            command & 0xFF
-        };
+        // CORRETTO: invio dei 32 bit in ordine LSB-first.
+        for (int bit = 0; bit < 32; bit++) {
 
-        // Trasmissione LSB-first per ogni byte
-        for (int currentByte : bytes) {
+            values.add(560);
 
-            for (int bit = 0; bit < 8; bit++) {
-
-                values.add(570);
-
-                if (((currentByte >> bit) & 1) == 1) {
-                    values.add(1677);
-                } else {
-                    values.add(553);
-                }
+            if (((data >> bit) & 1L) == 1L) {
+                values.add(1690);
+            } else {
+                values.add(560);
             }
         }
 
-        // Impulso finale
-        values.add(570);
+        values.add(560);
 
         return toArray(values);
     }
@@ -185,15 +163,20 @@ public class MainActivity extends Activity {
 
         ArrayList<Integer> values = new ArrayList<>();
 
+        int duration = 0;
+        for (int v : frame) duration += v;
+
+        // Periodo totale tra gli inizi dei frame: 110 ms.
+        int gap = Math.max(1000, 110000 - duration);
+
         for (int r = 0; r < repetitions; r++) {
 
-            for (int duration : frame) {
-                values.add(duration);
+            for (int v : frame) {
+                values.add(v);
             }
 
-            // Spazio tra due frame Samsung
             if (r < repetitions - 1) {
-                values.add(108301);
+                values.add(gap);
             }
         }
 
@@ -210,4 +193,4 @@ public class MainActivity extends Activity {
 
         return result;
     }
-                }
+}
