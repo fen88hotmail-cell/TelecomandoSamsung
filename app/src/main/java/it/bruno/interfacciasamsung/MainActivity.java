@@ -9,9 +9,9 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.view.Gravity;
+import android.view.ViewGroup;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.view.ViewGroup;
 import android.widget.GridLayout;
 
 import java.util.ArrayList;
@@ -23,21 +23,22 @@ public class MainActivity extends Activity {
 
     private static final int CARRIER = 38000;
 
+    // Comandi verificati per Samsung AA59-00741A
     private final String[][] commands = {
-        {"POWER", "07F840BF"},
-        {"MUTE", "07F8F00F"},
-        {"SOURCE", "07F8807F"},
-        {"VOL +", "07F8E01F"},
-        {"VOL -", "07F8D02F"},
-        {"CH +", "07F848B7"},
-        {"CH -", "07F808F7"},
-        {"SU", "07F806F9"},
-        {"GIÙ", "07F88679"},
-        {"SINISTRA", "07F8A659"},
-        {"OK", "07F816E9"},
-        {"DESTRA", "07F846B9"},
-        {"BACK", "07F81AE5"},
-        {"MENU", "07F858A7"}
+        {"POWER", "40BF"},
+        {"MUTE", "F00F"},
+        {"SOURCE", "807F"},
+        {"VOL +", "E01F"},
+        {"VOL -", "D02F"},
+        {"CH +", "48B7"},
+        {"CH -", "08F7"},
+        {"SU", "06F9"},
+        {"GIÙ", "8679"},
+        {"SINISTRA", "A659"},
+        {"OK", "16E9"},
+        {"DESTRA", "46B9"},
+        {"BACK", "1AE5"},
+        {"MENU", "58A7"}
     };
 
     @Override
@@ -45,7 +46,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         ir = (ConsumerIrManager)
-                getSystemService(Context.CONSUMER_IR_SERVICE);
+            getSystemService(Context.CONSUMER_IR_SERVICE);
 
         createInterface();
     }
@@ -82,7 +83,6 @@ public class MainActivity extends Activity {
 
         GridLayout grid = new GridLayout(this);
         grid.setColumnCount(3);
-        grid.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
 
         for (String[] command : commands) {
 
@@ -92,33 +92,32 @@ public class MainActivity extends Activity {
             button.setAllCaps(false);
 
             GridLayout.LayoutParams params =
-                    new GridLayout.LayoutParams();
+                new GridLayout.LayoutParams();
 
             params.width = 0;
             params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
             params.columnSpec =
-                    GridLayout.spec(GridLayout.UNDEFINED, 1f);
+                GridLayout.spec(GridLayout.UNDEFINED, 1f);
 
             params.setMargins(5, 5, 5, 5);
 
             grid.addView(button, params);
 
             button.setOnClickListener(v ->
-                    sendSamsung(command[0], command[1]));
+                sendSamsung(command[0], command[1]));
         }
 
         root.addView(grid);
-
         setContentView(root);
 
         if (ir == null || !ir.hasIrEmitter()) {
-            status.setText("ATTENZIONE: emettitore IR non trovato");
+            status.setText("Emettitore IR non trovato");
         } else {
-            status.setText("Emettitore IR disponibile · 38 kHz");
+            status.setText("IR disponibile · 38 kHz");
         }
     }
 
-    private void sendSamsung(String name, String hex) {
+    private void sendSamsung(String name, String commandHex) {
 
         if (ir == null || !ir.hasIrEmitter()) {
             status.setText("Emettitore IR non disponibile");
@@ -127,62 +126,59 @@ public class MainActivity extends Activity {
 
         try {
 
-            long data = Long.parseLong(hex, 16);
+            int command = Integer.parseInt(commandHex, 16);
 
-            int[] frame = samsung32(data);
-            int[] pattern = repeatFrames(frame, 3);
+            int[] frame = samsungFrame(command);
+            int[] pattern = repeatFrames(frame, 2);
 
             ir.transmit(CARRIER, pattern);
 
             status.setText(
-                    "IR inviato: " + name +
-                    "\nCodice: " + hex +
-                    "\n38 kHz · 3 trasmissioni"
+                "Comando: " + name +
+                "\nCodice: E0E0" + commandHex +
+                "\nSamsung32 · 38 kHz"
             );
 
         } catch (Exception e) {
-
             status.setText("Errore IR: " + e.getMessage());
-
         }
     }
 
-    private int[] samsung32(long data) {
+    private int[] samsungFrame(int command) {
 
         ArrayList<Integer> values = new ArrayList<>();
 
-        // Header Samsung
-        values.add(4500);
-        values.add(4500);
+        // Header originale Samsung
+        values.add(4565);
+        values.add(4509);
 
-        // Quattro byte, dal primo trasmesso all'ultimo.
-        // Bit meno significativo prima in ogni byte.
-        for (int byteIndex = 3; byteIndex >= 0; byteIndex--) {
+        // Prefisso E0E0 e comando a 16 bit
+        int[] bytes = {
+            0xE0,
+            0xE0,
+            (command >> 8) & 0xFF,
+            command & 0xFF
+        };
 
-            int currentByte =
-                    (int) ((data >> (byteIndex * 8)) & 0xFF);
+        // Trasmissione LSB-first per ogni byte
+        for (int currentByte : bytes) {
 
             for (int bit = 0; bit < 8; bit++) {
 
-                values.add(560);
+                values.add(570);
 
                 if (((currentByte >> bit) & 1) == 1) {
-                    values.add(1690);
+                    values.add(1677);
                 } else {
-                    values.add(560);
+                    values.add(553);
                 }
             }
         }
 
-        values.add(560);
+        // Impulso finale
+        values.add(570);
 
-        int[] result = new int[values.size()];
-
-        for (int i = 0; i < values.size(); i++) {
-            result[i] = values.get(i);
-        }
-
-        return result;
+        return toArray(values);
     }
 
     private int[] repeatFrames(int[] frame, int repetitions) {
@@ -195,10 +191,16 @@ public class MainActivity extends Activity {
                 values.add(duration);
             }
 
+            // Spazio tra due frame Samsung
             if (r < repetitions - 1) {
-                values.add(40000);
+                values.add(108301);
             }
         }
+
+        return toArray(values);
+    }
+
+    private int[] toArray(ArrayList<Integer> values) {
 
         int[] result = new int[values.size()];
 
@@ -208,4 +210,4 @@ public class MainActivity extends Activity {
 
         return result;
     }
-}
+                }
